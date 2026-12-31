@@ -1,0 +1,440 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string &&
+        id.size() >= 5 &&
+        id.size() <= 120 &&
+        id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true;
+    }
+
+    function normalizedUserEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'trondacz@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function getCollaborator() {
+      return get(/databases/$(database)/documents/collaborators/$(normalizedUserEmail()));
+    }
+
+    function isActiveCollaborator() {
+      return hasVerifiedEmail() &&
+        exists(/databases/$(database)/documents/collaborators/$(normalizedUserEmail())) &&
+        getCollaborator().data.active == true;
+    }
+
+    function hasPerm(perm) {
+      return isOwner() || (
+        isActiveCollaborator() &&
+        getCollaborator().data.permissions[perm] == true
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 120 &&
+        email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidServiceCategory(cat) {
+      return cat is string && cat in [
+        'zemni-vykopove',
+        'inzenyrske-site',
+        'zaklady',
+        'teren-upravy',
+        'bazeny',
+        'demolice',
+        'autodoprava'
+      ];
+    }
+
+    function isValidInquiryService(cat) {
+      return isValidServiceCategory(cat) || cat == 'jine';
+    }
+
+    function isValidInquiryTimeframe(tf) {
+      return tf is string && tf in [
+        'co-nejdrive',
+        'do-mesice',
+        'do-3-mesicu',
+        'planuji'
+      ];
+    }
+
+    function isValidInquiryStatus(st) {
+      return st is string && st in [
+        'nova',
+        'v-reseni',
+        'naceneno',
+        'dokonceno'
+      ];
+    }
+
+    function isValidAttachmentsMeta(arr) {
+      return arr is list &&
+        arr.size() <= 5 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 240));
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map &&
+        perms.keys().hasAll([
+          'readInquiries',
+          'manageInquiries',
+          'deleteInquiries',
+          'manageReviews',
+          'manageProjects'
+        ]) &&
+        perms.keys().hasOnly([
+          'readInquiries',
+          'manageInquiries',
+          'deleteInquiries',
+          'manageReviews',
+          'manageProjects'
+        ]) &&
+        perms.readInquiries is bool &&
+        perms.manageInquiries is bool &&
+        perms.deleteInquiries is bool &&
+        perms.manageReviews is bool &&
+        perms.manageProjects is bool &&
+        (!perms.manageInquiries || perms.readInquiries) &&
+        (!perms.deleteInquiries || perms.readInquiries);
+    }
+
+    function isValidCollaborator(data, emailId) {
+      return data.keys().hasAll([
+          'email',
+          'displayName',
+          'roleLabel',
+          'active',
+          'permissions',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'email',
+          'displayName',
+          'roleLabel',
+          'active',
+          'permissions',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.email is string &&
+        data.email == emailId &&
+        data.email != 'trondacz@gmail.com' &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() >= 2 && data.roleLabel.size() <= 60 &&
+        data.active is bool &&
+        isValidPermissionsMap(data.permissions) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'name',
+          'email',
+          'phone',
+          'location',
+          'serviceType',
+          'timeframe',
+          'message',
+          'attachmentCount',
+          'attachmentsMeta',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'email',
+          'phone',
+          'location',
+          'serviceType',
+          'timeframe',
+          'message',
+          'attachmentCount',
+          'attachmentsMeta',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+        isValidInquiryService(data.serviceType) &&
+        isValidInquiryTimeframe(data.timeframe) &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 &&
+        data.attachmentCount is int && data.attachmentCount >= 0 && data.attachmentCount <= 5 &&
+        isValidAttachmentsMeta(data.attachmentsMeta) &&
+        data.attachmentCount == data.attachmentsMeta.size() &&
+        isValidInquiryStatus(data.status) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttachment(data, inquiryId) {
+      return data.keys().hasAll([
+          'inquiryId',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'dataUrl',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'inquiryId',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'dataUrl',
+          'createdAt'
+        ]) &&
+        data.inquiryId is string && data.inquiryId == inquiryId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120 &&
+        data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 650000 &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 920000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'authorName',
+          'location',
+          'projectType',
+          'rating',
+          'comment',
+          'completedDate',
+          'approved',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorName',
+          'authorRole',
+          'location',
+          'projectType',
+          'rating',
+          'comment',
+          'completedDate',
+          'approved',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 80)) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 60 &&
+        isValidServiceCategory(data.projectType) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 1200 &&
+        data.completedDate is string && data.completedDate.size() >= 4 && data.completedDate.size() <= 30 &&
+        data.approved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title',
+          'category',
+          'location',
+          'year',
+          'summary',
+          'imageKey',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'category',
+          'location',
+          'year',
+          'summary',
+          'scopeMetric',
+          'durationMetric',
+          'machineUsed',
+          'imageKey',
+          'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        isValidServiceCategory(data.category) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 80 &&
+        data.year is string && data.year.size() >= 4 && data.year.size() <= 10 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 500 &&
+        (!('scopeMetric' in data) || (data.scopeMetric is string && data.scopeMetric.size() <= 60)) &&
+        (!('durationMetric' in data) || (data.durationMetric is string && data.durationMetric.size() <= 60)) &&
+        (!('machineUsed' in data) || (data.machineUsed is string && data.machineUsed.size() <= 100)) &&
+        data.imageKey is string && data.imageKey in ['hero', 'foundations', 'pool', 'minibagr', 'loader', 'tipper'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Owners allowlist: read by owners only, never writable by clients
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner();
+      allow list: if isOwner();
+      allow create, update, delete: if false;
+    }
+
+    // Collaborators & granular RBAC roles:
+    // - Owner can list, get, create, update, delete any collaborator
+    // - Verified signed-in user can ONLY get their own collaborator record (to inspect their assigned role)
+    match /collaborators/{emailId} {
+      allow get: if isValidEmailDocId(emailId) && (
+        isOwner() ||
+        (hasVerifiedEmail() && normalizedUserEmail() == emailId)
+      );
+      allow list: if isOwner();
+      allow create: if isValidEmailDocId(emailId) &&
+        isOwner() &&
+        isValidCollaborator(incoming(), emailId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidCollaborator(incoming(), emailId) &&
+        isValidEmailDocId(emailId) &&
+        isOwner() &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'roleLabel',
+          'active',
+          'permissions',
+          'note',
+          'updatedAt'
+        ]);
+      allow delete: if isValidEmailDocId(emailId) && isOwner();
+    }
+
+    // Inquiries (PII isolated strictly by granular permissions; public create strictly validated)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && hasPerm('readInquiries');
+      allow list: if hasPerm('readInquiries');
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().status == 'nova' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidInquiry(incoming()) &&
+        isValidId(inquiryId) &&
+        hasPerm('manageInquiries') &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isValidId(inquiryId) && hasPerm('deleteInquiries');
+
+      // Uploaded file attachments kept out of parent doc; atomic parent verification on create
+      match /attachments/{attachmentId} {
+        allow get: if isValidId(inquiryId) && isValidId(attachmentId) && hasPerm('readInquiries');
+        allow list: if isValidId(inquiryId) && hasPerm('readInquiries');
+        allow create: if isValidId(inquiryId) &&
+          isValidId(attachmentId) &&
+          isValidAttachment(incoming(), inquiryId) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/inquiries/$(inquiryId)) &&
+          getAfter(/databases/$(database)/documents/inquiries/$(inquiryId)).data.status == 'nova';
+        allow update: if false;
+        allow delete: if isValidId(inquiryId) && isValidId(attachmentId) && hasPerm('deleteInquiries');
+      }
+    }
+
+    // Customer reviews: public sees ONLY approved reviews; owner & manageReviews role manage everything
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().approved == true || hasPerm('manageReviews'));
+      allow list: if existing().approved == true || hasPerm('manageReviews');
+      allow create: if isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().approved == false || hasPerm('manageReviews'));
+      allow update: if isValidReview(incoming()) &&
+        isValidId(reviewId) &&
+        hasPerm('manageReviews') &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName',
+          'authorRole',
+          'location',
+          'projectType',
+          'rating',
+          'comment',
+          'completedDate',
+          'approved',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(reviewId) && hasPerm('manageReviews');
+    }
+
+    // Portfolio projects: public read, owner & manageProjects role write
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isValidId(projectId) &&
+        hasPerm('manageProjects') &&
+        isValidProject(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidProject(incoming()) &&
+        isValidId(projectId) &&
+        hasPerm('manageProjects') &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'location',
+          'year',
+          'summary',
+          'scopeMetric',
+          'durationMetric',
+          'machineUsed',
+          'imageKey'
+        ]);
+      allow delete: if isValidId(projectId) && hasPerm('manageProjects');
+    }
+  }
+}

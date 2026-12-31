@@ -1,0 +1,6 @@
+{
+  "name": "AR-STAV — Zemní práce a autodoprava",
+  "description": "Modernizovaný web ar-stav.cz: zemní, výkopové a bourací práce, nákladní autodoprava v regionu Liberec a Frýdlant. Portfolio realizací, kategorizovaný strojový park, poptávkový formulář s nahráváním souborů a rozšiřitelné reference.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

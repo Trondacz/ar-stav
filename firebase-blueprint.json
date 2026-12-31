@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "Inquiry": {
+      "title": "Poptávka zákazníka",
+      "description": "Nezávazná poptávka stavebních nebo zemních prací od návštěvníka webu s metadaty příloh.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Jméno a příjmení nebo název firmy."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Kontaktní e-mail zákazníka."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "description": "Telefonní kontakt zákazníka."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Obec nebo lokalita realizace."
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "zemni-vykopove",
+            "inzenyrske-site",
+            "zaklady",
+            "teren-upravy",
+            "bazeny",
+            "demolice",
+            "autodoprava",
+            "jine"
+          ],
+          "description": "Hlavní typ poptávané práce."
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": [
+            "co-nejdrive",
+            "do-mesice",
+            "do-3-mesicu",
+            "planuji"
+          ],
+          "description": "Preferovaný termín realizace."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000,
+          "description": "Detailní popis poptávky, rozměry, přístupnost techniky."
+        },
+        "attachmentCount": {
+          "type": "number",
+          "description": "Počet připojených souborů (0 až 5)."
+        },
+        "attachmentsMeta": {
+          "type": "array",
+          "description": "Přehled názvů a velikostí příloh (max 5 položek)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "nova",
+            "v-reseni",
+            "naceneno",
+            "dokonceno"
+          ],
+          "description": "Stav zpracování poptávky."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Interní poznámka administrátora."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Serverový čas vytvoření."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Serverový čas poslední změny."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "location",
+        "serviceType",
+        "timeframe",
+        "message",
+        "attachmentCount",
+        "attachmentsMeta",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InquiryAttachment": {
+      "title": "Příloha poptávky",
+      "description": "Samostatně uložený soubor přiložený k poptávce (obrázek, PDF, dokument, výkres).",
+      "type": "object",
+      "properties": {
+        "inquiryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Velikost souboru v bajtech (max 650 000 B)."
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 920000,
+          "description": "Data URL obsahující base64 data přílohy."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inquiryId",
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "dataUrl",
+        "createdAt"
+      ]
+    },
+    "Review": {
+      "title": "Reference a recenze",
+      "description": "Recenze spokojených zákazníků pro veřejné zobrazení po schválení.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "authorRole": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "zemni-vykopove",
+            "inzenyrske-site",
+            "zaklady",
+            "teren-upravy",
+            "bazeny",
+            "demolice",
+            "autodoprava"
+          ]
+        },
+        "rating": {
+          "type": "number",
+          "description": "Hodnocení 1 až 5."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "completedDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorName",
+        "location",
+        "projectType",
+        "rating",
+        "comment",
+        "completedDate",
+        "approved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioProject": {
+      "title": "Realizace v portfoliu",
+      "description": "Dokončená zakázka spravovaná oprávněnou osobou.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "zemni-vykopove",
+            "inzenyrske-site",
+            "zaklady",
+            "teren-upravy",
+            "bazeny",
+            "demolice",
+            "autodoprava"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "scopeMetric": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "durationMetric": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "machineUsed": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": [
+            "hero",
+            "foundations",
+            "pool",
+            "minibagr",
+            "loader",
+            "tipper"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "location",
+        "year",
+        "summary",
+        "imageKey",
+        "createdAt"
+      ]
+    },
+    "Collaborator": {
+      "title": "Spolupracovník a oprávnění",
+      "description": "Pověřená osoba s konkrétními právy určenými vlastníkem webu. ID dokumentu je malými písmeny zapsaný Google e-mail.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "roleLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Mapa pěti granulárních boolean oprávnění: readInquiries, manageInquiries, deleteInquiries, manageReviews, manageProjects."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "roleLabel",
+        "active",
+        "permissions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Vlastník / správce",
+      "description": "Seznam UID s právy vlastníka webu.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Soukromé poptávky zákazníků (čtení/úpravy/mazání podle role a oprávnění)."
+    },
+    "/inquiries/{inquiryId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/InquiryAttachment" },
+      "description": "Přílohy nahrané k poptávce (čtení/mazání podle role a oprávnění)."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Zákaznické reference a recenze (veřejně čitelné pouze schválené; správa podle role)."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Dynamické položky portfolia realizací (správa podle role)."
+    },
+    "/collaborators/{emailId}": {
+      "schema": { "$ref": "#/entities/Collaborator" },
+      "description": "Osoby pověřené vlastníkem webu včetně jejich konkrétních oprávnění."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Chráněný seznam vlastníků webu."
+    }
+  }
+}
